@@ -22,3 +22,20 @@ def generate_data(
         y[outlier_indices] += rng.choice([-1.0, 1.0], size=3) * rng.uniform(10.0, 18.0, size=3)
 
     return X, y
+
+
+def generate_dataset(
+    dataset_name: str,
+    n: int,
+    noise: float,
+    add_outliers: bool,
+    seed: int = 42,
+) -> tuple[np.ndarray, np.ndarray]:
+    if dataset_name == "Clean Linear":
+        return generate_data(n=n, noise=0.0, outliers=False, seed=seed)
+    if dataset_name == "Noisy":
+        return generate_data(n=n, noise=max(noise, 1.2), outliers=False, seed=seed)
+    if dataset_name == "Heavy Outliers":
+        return generate_data(n=n, noise=max(noise, 1.0), outliers=True, seed=seed)
+
+    return generate_data(n=n, noise=noise, outliers=add_outliers, seed=seed)
