@@ -301,3 +301,116 @@ def create_loss_contour_plot(
     fig.update_xaxes(title="Slope (m)", gridcolor=PLOT_THEME["grid_color"])
     fig.update_yaxes(title="Intercept (b)", gridcolor=PLOT_THEME["grid_color"])
     return fig
+
+
+def create_gd_animation_plot(
+    M: np.ndarray,
+    B: np.ndarray,
+    Z: np.ndarray,
+    history: list[GDStep],
+    min_m: float,
+    min_b: float,
+) -> go.Figure:
+    if not history:
+        return create_loss_contour_plot(M, B, Z, 0.0, 0.0, min_m, min_b)
+
+    path_m = [step.m for step in history]
+    path_b = [step.b for step in history]
+    frames = []
+    for idx in range(1, len(history) + 1):
+        frames.append(
+            go.Frame(
+                data=[
+                    go.Scatter(
+                        x=path_m[:idx],
+                        y=path_b[:idx],
+                        mode="lines+markers",
+                        line={"color": "#F59E0B", "width": 3},
+                        marker={"size": 7, "color": "#F97316"},
+                        name="GD path",
+                    )
+                ],
+                name=f"step_{idx}",
+            )
+        )
+
+    fig = go.Figure(
+        data=[
+            go.Contour(
+                x=M[0],
+                y=B[:, 0],
+                z=Z,
+                colorscale="Viridis",
+                contours={"showlabels": True},
+                colorbar={"title": "Loss"},
+            ),
+            go.Scatter(
+                x=[min_m],
+                y=[min_b],
+                mode="markers+text",
+                name="Global minimum",
+                marker={"size": 12, "color": "#F8FAFC", "symbol": "star"},
+                text=["★"],
+                textposition="top center",
+            ),
+            go.Scatter(
+                x=[path_m[0]],
+                y=[path_b[0]],
+                mode="lines+markers",
+                line={"color": "#F59E0B", "width": 3},
+                marker={"size": 7, "color": "#F97316"},
+                name="GD path",
+            ),
+        ],
+        frames=frames,
+    )
+    fig.update_layout(
+        **_base_layout("Gradient Descent Animation"),
+        xaxis={"title": "Slope (m)", "gridcolor": PLOT_THEME["grid_color"]},
+        yaxis={"title": "Intercept (b)", "gridcolor": PLOT_THEME["grid_color"]},
+        updatemenus=[
+            {
+                "type": "buttons",
+                "showactive": False,
+                "buttons": [
+                    {
+                        "label": "Play",
+                        "method": "animate",
+                        "args": [None, {"frame": {"duration": 250, "redraw": True}, "fromcurrent": True}],
+                    },
+                    {
+                        "label": "Pause",
+                        "method": "animate",
+                        "args": [[None], {"frame": {"duration": 0, "redraw": False}, "mode": "immediate"}],
+                    },
+                ],
+            }
+        ],
+    )
+    return fig
+
+
+def create_loss_vs_iteration_plot(histories: dict[str, list[GDStep]]) -> go.Figure:
+    color_map = {
+        "very small": "#3B82F6",
+        "small": "#F59E0B",
+        "optimal": "#22C55E",
+        "too large": "#EF4444",
+        "run": "#F59E0B",
+    }
+    fig = go.Figure()
+    for label, history in histories.items():
+        fig.add_trace(
+            go.Scatter(
+                x=[step.iteration for step in history],
+                y=[step.mse for step in history],
+                mode="lines",
+                name=label,
+                line={"width": 3, "color": color_map.get(label, "#F59E0B")},
+            )
+        )
+
+    fig.update_layout(**_base_layout("Loss vs Iteration"))
+    fig.update_xaxes(title="Iteration", gridcolor=PLOT_THEME["grid_color"])
+    fig.update_yaxes(title="MSE", gridcolor=PLOT_THEME["grid_color"], type="log")
+    return fig
