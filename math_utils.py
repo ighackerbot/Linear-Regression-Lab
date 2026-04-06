@@ -104,3 +104,22 @@ def classify_learning_rate(history: list[GDStep]) -> str:
         return "Oscillating"
 
     return "Too Slow"
+
+
+def build_loss_grid(
+    X: np.ndarray,
+    y: np.ndarray,
+    m_range: tuple[float, float] = (-5.0, 5.0),
+    b_range: tuple[float, float] = (-10.0, 10.0),
+    resolution: int = 60,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    m_values = np.linspace(m_range[0], m_range[1], resolution)
+    b_values = np.linspace(b_range[0], b_range[1], resolution)
+    M, B = np.meshgrid(m_values, b_values)
+    Z = np.zeros_like(M, dtype=float)
+
+    for i in range(B.shape[0]):
+        for j in range(M.shape[1]):
+            Z[i, j] = mean_squared_error(X, y, float(M[i, j]), float(B[i, j]))
+
+    return M, B, Z
