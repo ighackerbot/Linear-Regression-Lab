@@ -152,3 +152,34 @@ tabs = st.tabs(
         "🔊 Noise & Robustness",
     ]
 )
+
+with tabs[0]:
+    st.subheader("Data & Line Fit")
+    st.write("The scatter plot shows the observed data, while the line from the sidebar gives your current hypothesis. The dashed line is the closed-form OLS solution, which minimizes mean squared error for this dataset.")
+    st.markdown('<div class="callout"><strong>What to observe:</strong> Drag the slope and intercept sliders and watch how the current line rotates and shifts, then compare it to the best-fit line to see how close your guess is.</div>', unsafe_allow_html=True)
+    st.info("💡 What to observe: matching the general tilt of the cloud helps quickly, but the intercept decides whether the whole line sits above or below the center of the data.")
+    st.latex(r"\hat{y} = mx + b")
+    fit_fig = create_fit_plot(
+        X,
+        y,
+        st.session_state.current_m,
+        st.session_state.current_b,
+        ols_m,
+        ols_b,
+        show_residuals=show_residuals,
+    )
+    st.plotly_chart(fit_fig, use_container_width=True)
+    eq_col, opt_col = st.columns(2)
+    eq_col.metric("Current equation", f"y = {st.session_state.current_m:.2f}x + {st.session_state.current_b:.2f}")
+    opt_col.metric("OLS best fit", f"y = {ols_m:.2f}x + {ols_b:.2f}")
+
+with tabs[1]:
+    st.subheader("Error Visualization")
+    st.write("Residuals measure the vertical gap between what the line predicts and what the data actually says. Squaring those gaps makes all errors positive and heavily penalizes large misses.")
+    st.info("💡 What to observe: the biggest red segments dominate the loss, and their squared-error rectangles grow much faster than the raw residual length.")
+    st.latex(r"J(m,b) = \frac{1}{n}\sum_{i=1}^{n}(\hat{y}_i - y_i)^2")
+    metric_col, detail_col = st.columns([1, 2])
+    metric_col.metric("MSE", f"{current_mse:.4f}")
+    detail_col.write("Squaring matters because a residual of 4 contributes sixteen times as much loss as a residual of 1, so outliers and bad fits become very influential.")
+    error_fig = create_error_plot(X, y, st.session_state.current_m, st.session_state.current_b)
+    st.plotly_chart(error_fig, use_container_width=True)
