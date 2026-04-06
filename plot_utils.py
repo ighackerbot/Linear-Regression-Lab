@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import numpy as np
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
-from math_utils import mean_squared_error, predict
+from math_utils import GDStep, mean_squared_error, predict
 
 
 PLOT_THEME = {
@@ -157,4 +158,146 @@ def create_error_plot(X: np.ndarray, y: np.ndarray, m: float, b: float) -> go.Fi
     fig.update_layout(**_base_layout("Residuals and Squared Errors"))
     fig.update_xaxes(title="x", gridcolor=PLOT_THEME["grid_color"])
     fig.update_yaxes(title="y", gridcolor=PLOT_THEME["grid_color"])
+    return fig
+
+
+def create_loss_surface_plot(
+    M: np.ndarray,
+    B: np.ndarray,
+    Z: np.ndarray,
+    current_m: float,
+    current_b: float,
+    current_loss: float,
+    min_m: float,
+    min_b: float,
+    min_loss: float,
+) -> go.Figure:
+    fig = go.Figure()
+    fig.add_trace(
+        go.Surface(
+            x=M,
+            y=B,
+            z=Z,
+            colorscale="Viridis",
+            opacity=0.9,
+            colorbar={"title": "Loss"},
+            showscale=True,
+        )
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=[current_m],
+            y=[current_b],
+            z=[current_loss],
+            mode="markers",
+            name="Current",
+            marker={"size": 6, "color": "#EF4444"},
+        )
+    )
+    fig.add_trace(
+        go.Scatter3d(
+            x=[min_m],
+            y=[min_b],
+            z=[min_loss],
+            mode="markers+text",
+            name="Global minimum",
+            marker={"size": 7, "color": "#F8FAFC", "symbol": "diamond"},
+            text=["★"],
+            textposition="top center",
+        )
+    )
+    fig.update_layout(
+        **_base_layout("Loss Surface"),
+        scene={
+            "xaxis_title": "Slope (m)",
+            "yaxis_title": "Intercept (b)",
+            "zaxis_title": "J(m, b)",
+            "bgcolor": PLOT_THEME["plot_bgcolor"],
+            "xaxis": {"gridcolor": PLOT_THEME["grid_color"]},
+            "yaxis": {"gridcolor": PLOT_THEME["grid_color"]},
+            "zaxis": {"gridcolor": PLOT_THEME["grid_color"]},
+        },
+    )
+    return fig
+
+
+def create_loss_contour_plot(
+    M: np.ndarray,
+    B: np.ndarray,
+    Z: np.ndarray,
+    current_m: float,
+    current_b: float,
+    min_m: float,
+    min_b: float,
+    gd_history: list[GDStep] | None = None,
+    show_arrows: bool = False,
+) -> go.Figure:
+    fig = go.Figure()
+    fig.add_trace(
+        go.Contour(
+            x=M[0],
+            y=B[:, 0],
+            z=Z,
+            colorscale="Viridis",
+            contours={"showlabels": True},
+            colorbar={"title": "Loss"},
+            name="Loss contours",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[current_m],
+            y=[current_b],
+            mode="markers",
+            name="Current",
+            marker={"size": 10, "color": "#EF4444"},
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[min_m],
+            y=[min_b],
+            mode="markers+text",
+            name="Global minimum",
+            marker={"size": 12, "color": "#F8FAFC", "symbol": "star"},
+            text=["★"],
+            textposition="top center",
+        )
+    )
+
+    if gd_history:
+        path_m = [step.m for step in gd_history]
+        path_b = [step.b for step in gd_history]
+        fig.add_trace(
+            go.Scatter(
+                x=path_m,
+                y=path_b,
+                mode="lines+markers",
+                name="GD path",
+                line={"color": "#F59E0B", "width": 3},
+                marker={"size": 6},
+            )
+        )
+
+        if show_arrows and len(gd_history) > 1:
+            for start, end in zip(gd_history[:-1], gd_history[1:]):
+                fig.add_annotation(
+                    x=end.m,
+                    y=end.b,
+                    ax=start.m,
+                    ay=start.b,
+                    xref="x",
+                    yref="y",
+                    axref="x",
+                    ayref="y",
+                    showarrow=True,
+                    arrowhead=3,
+                    arrowsize=1.1,
+                    arrowwidth=1.5,
+                    arrowcolor="#FDBA74",
+                )
+
+    fig.update_layout(**_base_layout("Loss Contours"))
+    fig.update_xaxes(title="Slope (m)", gridcolor=PLOT_THEME["grid_color"])
+    fig.update_yaxes(title="Intercept (b)", gridcolor=PLOT_THEME["grid_color"])
     return fig
