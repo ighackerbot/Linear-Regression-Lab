@@ -288,3 +288,45 @@ with tabs[3]:
         chart_col.plotly_chart(loss_curve, use_container_width=True)
     else:
         chart_col.info("Run gradient descent to populate the animated path, arrows, and loss trace.")
+
+with tabs[4]:
+    st.subheader("Learning Rate Experiments")
+    st.write("The same dataset can feel easy or impossible depending on the step size. Tiny rates are safe but slow, good rates converge quickly, and overly large rates can bounce or blow up.")
+    st.info("💡 What to observe: compare the shape of each loss curve, not just the endpoint. Convergence speed, oscillation, and divergence all reveal how step size interacts with the same bowl-shaped loss.")
+    st.latex(r"\alpha \text{ controls step size, so large updates can overshoot the minimum.}")
+
+    experiment_rates = {
+        "very small": max(learning_rate * 0.1, 1e-4),
+        "small": max(learning_rate * 0.5, 1e-4),
+        "optimal": learning_rate,
+        "too large": min(learning_rate * 8.0, 1.0),
+    }
+    histories = {
+        label: gradient_descent(
+            X=X,
+            y=y,
+            initial_m=st.session_state.current_m,
+            initial_b=st.session_state.current_b,
+            learning_rate=rate,
+            max_iterations=80,
+        )
+        for label, rate in experiment_rates.items()
+    }
+
+    exp_fig = create_loss_vs_iteration_plot(histories)
+    st.plotly_chart(exp_fig, use_container_width=True)
+
+    comparison_rows = []
+    for label, rate in experiment_rates.items():
+        history = histories[label]
+        final_mse = history[-1].mse if history else float("nan")
+        comparison_rows.append(
+            {
+                "Rate label": label,
+                "α": f"{rate:.5f}",
+                "Final MSE": f"{final_mse:.6f}" if np.isfinite(final_mse) else "inf",
+                "Behavior": status_from_history(label, history),
+            }
+        )
+    st.dataframe(comparison_rows, use_container_width=True)
+    st.caption("Blue indicates too slow, green is healthy convergence, orange suggests unstable oscillation, and red marks divergence.")
