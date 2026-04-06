@@ -93,3 +93,68 @@ def create_fit_plot(
         font={"size": 15},
     )
     return fig
+
+
+def create_error_plot(X: np.ndarray, y: np.ndarray, m: float, b: float) -> go.Figure:
+    y_pred = predict(X, m, b)
+    residuals = y_pred - y
+    squared_errors = residuals**2
+    max_abs = max(float(np.max(np.abs(residuals))), 1e-9)
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=X,
+            y=y,
+            mode="markers",
+            name="Observed",
+            marker={"color": "#93C5FD", "size": 9},
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=X,
+            y=y_pred,
+            mode="markers",
+            name="Predicted",
+            marker={"color": "#F59E0B", "size": 8, "symbol": "diamond"},
+        )
+    )
+
+    for xi, yi, ypi, residual, sq_err in zip(X, y, y_pred, residuals, squared_errors):
+        ratio = min(abs(float(residual)) / max_abs, 1.0)
+        line_color = f"rgba({int(255 * ratio)}, {int(200 * (1 - ratio))}, 90, 0.95)"
+        fig.add_trace(
+            go.Scatter(
+                x=[xi, xi],
+                y=[yi, ypi],
+                mode="lines",
+                line={"color": line_color, "width": 2},
+                showlegend=False,
+                hovertemplate=f"Residual: {residual:.3f}<extra></extra>",
+            )
+        )
+
+        width = 0.18
+        fig.add_shape(
+            type="rect",
+            x0=xi - width,
+            x1=xi + width,
+            y0=min(yi, ypi),
+            y1=max(yi, ypi),
+            fillcolor="rgba(239, 68, 68, 0.18)",
+            line={"width": 0},
+        )
+        fig.add_annotation(
+            x=xi,
+            y=max(yi, ypi),
+            text=f"{sq_err:.2f}",
+            showarrow=False,
+            yshift=12,
+            font={"size": 10, "color": "#FCA5A5"},
+        )
+
+    fig.update_layout(**_base_layout("Residuals and Squared Errors"))
+    fig.update_xaxes(title="x", gridcolor=PLOT_THEME["grid_color"])
+    fig.update_yaxes(title="y", gridcolor=PLOT_THEME["grid_color"])
+    return fig
