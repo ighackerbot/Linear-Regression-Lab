@@ -25,3 +25,17 @@ def compute_gradients(X: np.ndarray, y: np.ndarray, m: float, b: float) -> tuple
     grad_m = (2.0 / n) * float(np.sum(errors * X))
     grad_b = (2.0 / n) * float(np.sum(errors))
     return grad_m, grad_b
+
+
+def ols_fit(X: np.ndarray, y: np.ndarray) -> tuple[float, float]:
+    x_mean = float(np.mean(X))
+    y_mean = float(np.mean(y))
+    numerator = float(np.sum((X - x_mean) * (y - y_mean)))
+    denominator = float(np.sum((X - x_mean) ** 2))
+
+    if np.isclose(denominator, 0.0):
+        return 0.0, y_mean
+
+    m = numerator / denominator
+    b = y_mean - (m * x_mean)
+    return m, b
