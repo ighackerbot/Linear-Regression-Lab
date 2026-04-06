@@ -1,6 +1,18 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
+
+
+@dataclass
+class GDStep:
+    iteration: int
+    m: float
+    b: float
+    mse: float
+    grad_m: float
+    grad_b: float
 
 
 def predict(X: np.ndarray, m: float, b: float) -> np.ndarray:
@@ -39,3 +51,56 @@ def ols_fit(X: np.ndarray, y: np.ndarray) -> tuple[float, float]:
     m = numerator / denominator
     b = y_mean - (m * x_mean)
     return m, b
+
+
+def gradient_descent(
+    X: np.ndarray,
+    y: np.ndarray,
+    initial_m: float,
+    initial_b: float,
+    learning_rate: float,
+    max_iterations: int,
+) -> list[GDStep]:
+    m = float(initial_m)
+    b = float(initial_b)
+    history: list[GDStep] = []
+
+    for iteration in range(max_iterations):
+        grad_m, grad_b = compute_gradients(X, y, m, b)
+        mse = mean_squared_error(X, y, m, b)
+        history.append(
+            GDStep(
+                iteration=iteration,
+                m=m,
+                b=b,
+                mse=mse,
+                grad_m=grad_m,
+                grad_b=grad_b,
+            )
+        )
+
+        m -= learning_rate * grad_m
+        b -= learning_rate * grad_b
+
+        if not np.isfinite(m) or not np.isfinite(b):
+            break
+
+    return history
+
+
+def classify_learning_rate(history: list[GDStep]) -> str:
+    if not history:
+        return "No run"
+
+    losses = np.array([step.mse for step in history], dtype=float)
+    if np.any(~np.isfinite(losses)) or np.max(losses) > 1e8:
+        return "Diverged"
+
+    if losses[-1] < losses[0] * 0.05 or np.all(np.diff(losses[-5:]) <= 1e-6):
+        return "Converged"
+
+    trailing = losses[-min(8, len(losses)) :]
+    if trailing.size >= 4 and np.std(trailing) > 0.1 * max(np.mean(trailing), 1e-9):
+        return "Oscillating"
+
+    return "Too Slow"
