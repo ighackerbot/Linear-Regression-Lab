@@ -183,3 +183,32 @@ with tabs[1]:
     detail_col.write("Squaring matters because a residual of 4 contributes sixteen times as much loss as a residual of 1, so outliers and bad fits become very influential.")
     error_fig = create_error_plot(X, y, st.session_state.current_m, st.session_state.current_b)
     st.plotly_chart(error_fig, use_container_width=True)
+
+with tabs[2]:
+    st.subheader("Loss Landscape")
+    st.write("Each point in parameter space corresponds to one line, and its height is the MSE for that line. Because linear regression with MSE is convex, the surface forms a smooth bowl with one global minimum.")
+    st.info("💡 What to observe: move the sliders and track the red point across both views; every move uphill increases loss, while the star marks the unique lowest region.")
+    st.latex(r"J(m,b) = \frac{1}{n}\sum_{i=1}^{n}(mx_i + b - y_i)^2")
+    left_col, right_col = st.columns(2)
+    surface_fig = create_loss_surface_plot(
+        M,
+        B,
+        Z,
+        st.session_state.current_m,
+        st.session_state.current_b,
+        current_mse,
+        surface_min_m,
+        surface_min_b,
+        surface_min_loss,
+    )
+    contour_fig = create_loss_contour_plot(
+        M,
+        B,
+        Z,
+        st.session_state.current_m,
+        st.session_state.current_b,
+        surface_min_m,
+        surface_min_b,
+    )
+    left_col.plotly_chart(surface_fig, use_container_width=True)
+    right_col.plotly_chart(contour_fig, use_container_width=True)
