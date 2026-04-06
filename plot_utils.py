@@ -414,3 +414,63 @@ def create_loss_vs_iteration_plot(histories: dict[str, list[GDStep]]) -> go.Figu
     fig.update_xaxes(title="Iteration", gridcolor=PLOT_THEME["grid_color"])
     fig.update_yaxes(title="MSE", gridcolor=PLOT_THEME["grid_color"], type="log")
     return fig
+
+
+def create_noise_comparison_plot(
+    clean_X: np.ndarray,
+    clean_y: np.ndarray,
+    noisy_X: np.ndarray,
+    noisy_y: np.ndarray,
+    clean_fit: tuple[float, float],
+    noisy_fit: tuple[float, float],
+) -> go.Figure:
+    fig = make_subplots(rows=1, cols=2, subplot_titles=("Clean Data", "Noisy / Outlier Data"))
+    clean_line_x = np.linspace(np.min(clean_X), np.max(clean_X), 100)
+    noisy_line_x = np.linspace(np.min(noisy_X), np.max(noisy_X), 100)
+
+    fig.add_trace(
+        go.Scatter(x=clean_X, y=clean_y, mode="markers", marker={"color": "#60A5FA"}, name="Clean points"),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=clean_line_x,
+            y=predict(clean_line_x, clean_fit[0], clean_fit[1]),
+            mode="lines",
+            line={"color": "#22C55E", "width": 3},
+            name="Clean fit",
+        ),
+        row=1,
+        col=1,
+    )
+    fig.add_trace(
+        go.Scatter(x=noisy_X, y=noisy_y, mode="markers", marker={"color": "#F87171"}, name="Perturbed points"),
+        row=1,
+        col=2,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=noisy_line_x,
+            y=predict(noisy_line_x, noisy_fit[0], noisy_fit[1]),
+            mode="lines",
+            line={"color": "#F59E0B", "width": 3},
+            name="Perturbed fit",
+        ),
+        row=1,
+        col=2,
+    )
+
+    fig.update_layout(**_base_layout("Robustness Comparison"))
+    fig.update_xaxes(gridcolor=PLOT_THEME["grid_color"])
+    fig.update_yaxes(gridcolor=PLOT_THEME["grid_color"])
+    return fig
+
+
+def compute_surface_minimum(M: np.ndarray, B: np.ndarray, Z: np.ndarray) -> tuple[float, float, float]:
+    idx = np.unravel_index(np.argmin(Z), Z.shape)
+    return float(M[idx]), float(B[idx]), float(Z[idx])
+
+
+def current_loss_for_point(X: np.ndarray, y: np.ndarray, m: float, b: float) -> float:
+    return mean_squared_error(X, y, m, b)
