@@ -212,3 +212,79 @@ with tabs[2]:
     )
     left_col.plotly_chart(surface_fig, use_container_width=True)
     right_col.plotly_chart(contour_fig, use_container_width=True)
+
+with tabs[3]:
+    st.subheader("Gradient Descent Animation")
+    st.write("Gradient descent follows the slope of the loss surface downhill. At each iteration it computes partial derivatives, then nudges the slope and intercept in the opposite direction of the gradient.")
+    st.info("💡 What to observe: a stable learning rate produces smooth steps toward the star, while a larger rate can zig-zag or overshoot even on a convex loss surface.")
+    st.latex(r"m \leftarrow m - \alpha \frac{\partial J}{\partial m}, \quad b \leftarrow b - \alpha \frac{\partial J}{\partial b}")
+    max_iterations = st.slider("Max iterations", min_value=10, max_value=500, value=120, step=10, key="gd_max_iterations")
+    run_gd = st.button("Run Gradient Descent", type="primary")
+
+    if run_gd:
+        progress = st.progress(0, text="Running gradient descent...")
+        history = gradient_descent(
+            X=X,
+            y=y,
+            initial_m=st.session_state.current_m,
+            initial_b=st.session_state.current_b,
+            learning_rate=learning_rate,
+            max_iterations=max_iterations,
+        )
+        for idx in range(max(len(history), 1)):
+            progress.progress(int(((idx + 1) / max(len(history), 1)) * 100), text=f"Computed step {idx + 1} of {max(len(history), 1)}")
+        progress.empty()
+        st.session_state.gd_history = history
+        st.session_state.iteration_count = len(history)
+        if history:
+            st.session_state.current_m = history[-1].m
+            st.session_state.current_b = history[-1].b
+
+    gd_history = st.session_state.gd_history
+    gd_col, chart_col = st.columns([1.2, 1.8])
+    gd_table = [
+        {
+            "Iteration": step.iteration,
+            "m": round(step.m, 5),
+            "b": round(step.b, 5),
+            "MSE": round(step.mse, 6),
+            "∂J/∂m": round(step.grad_m, 6),
+            "∂J/∂b": round(step.grad_b, 6),
+        }
+        for step in gd_history
+    ]
+    gd_col.dataframe(gd_table, use_container_width=True, height=380)
+    gd_col.metric("Iterations stored", st.session_state.iteration_count)
+
+    if gd_history:
+        if animate_gd:
+            gd_fig = create_gd_animation_plot(M, B, Z, gd_history, surface_min_m, surface_min_b)
+        else:
+            gd_fig = create_loss_contour_plot(
+                M,
+                B,
+                Z,
+                gd_history[-1].m,
+                gd_history[-1].b,
+                surface_min_m,
+                surface_min_b,
+                gd_history=gd_history,
+                show_arrows=True,
+            )
+        chart_col.plotly_chart(gd_fig, use_container_width=True)
+        arrow_fig = create_loss_contour_plot(
+            M,
+            B,
+            Z,
+            gd_history[-1].m,
+            gd_history[-1].b,
+            surface_min_m,
+            surface_min_b,
+            gd_history=gd_history,
+            show_arrows=True,
+        )
+        chart_col.plotly_chart(arrow_fig, use_container_width=True)
+        loss_curve = create_loss_vs_iteration_plot({"run": gd_history})
+        chart_col.plotly_chart(loss_curve, use_container_width=True)
+    else:
+        chart_col.info("Run gradient descent to populate the animated path, arrows, and loss trace.")
