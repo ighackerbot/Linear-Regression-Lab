@@ -83,3 +83,72 @@ init_state()
 
 st.title("Linear Regression Lab")
 st.write("Explore how a line learns from data, how squared error shapes the objective, and how optimization converges.")
+
+with st.sidebar:
+    st.header("Controls")
+    dataset_option = st.selectbox(
+        "Dataset selector",
+        ["Clean Linear", "Noisy", "Heavy Outliers", "Upload CSV"],
+    )
+
+    uploaded_file = None
+    if dataset_option == "Upload CSV":
+        uploaded_file = st.file_uploader("Upload CSV", type=["csv"])
+        st.caption("The first two numeric columns are used as x and y.")
+
+    slope = st.slider("Slope (m)", min_value=-5.0, max_value=5.0, value=float(st.session_state.current_m), step=0.1)
+    intercept = st.slider("Intercept (b)", min_value=-10.0, max_value=10.0, value=float(st.session_state.current_b), step=0.1)
+    log_alpha = st.slider("Learning rate log10(α)", min_value=-4.0, max_value=0.0, value=-2.0, step=0.1)
+    learning_rate = float(10 ** log_alpha)
+    st.caption(f"Learning rate α = {learning_rate:.5f}")
+    noise_level = st.slider("Noise level", min_value=0.0, max_value=5.0, value=1.0, step=0.1)
+    num_points = st.slider("Number of data points", min_value=20, max_value=200, value=60, step=5)
+    show_residuals = st.toggle("Show Residuals", value=True)
+    add_outliers = st.toggle("Add Outliers", value=False)
+    animate_gd = st.toggle("Animate GD", value=True)
+
+st.session_state.current_m = slope
+st.session_state.current_b = intercept
+
+seed_base = 42
+
+if dataset_option == "Upload CSV":
+    if uploaded_file is None:
+        st.warning("Upload a CSV to populate the lab. Until then, the app uses a default clean dataset.")
+        X, y = generate_data(n=num_points, noise=0.0, outliers=False, seed=seed_base)
+    else:
+        file_bytes = uploaded_file.getvalue()
+        signature = (uploaded_file.name, len(file_bytes))
+        try:
+            X, y = parse_uploaded_csv(file_bytes)
+            if st.session_state.uploaded_signature != signature:
+                st.session_state.gd_history = []
+                st.session_state.outlier_list = []
+                st.session_state.uploaded_signature = signature
+        except ValueError as exc:
+            st.error(str(exc))
+            X, y = generate_data(n=num_points, noise=0.0, outliers=False, seed=seed_base)
+else:
+    X, y = generate_dataset(
+        dataset_name=dataset_option,
+        n=num_points,
+        noise=noise_level,
+        add_outliers=add_outliers,
+        seed=seed_base,
+    )
+
+ols_m, ols_b = ols_fit(X, y)
+current_mse = mean_squared_error(X, y, st.session_state.current_m, st.session_state.current_b)
+M, B, Z = build_loss_grid(X, y)
+surface_min_m, surface_min_b, surface_min_loss = compute_surface_minimum(M, B, Z)
+
+tabs = st.tabs(
+    [
+        "📊 Data & Line Fit",
+        "📉 Error Visualization",
+        "🗺️ Loss Landscape",
+        "🚀 Gradient Descent Animation",
+        "⚡ Learning Rate Experiments",
+        "🔊 Noise & Robustness",
+    ]
+)
