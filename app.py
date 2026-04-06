@@ -330,3 +330,72 @@ with tabs[4]:
         )
     st.dataframe(comparison_rows, use_container_width=True)
     st.caption("Blue indicates too slow, green is healthy convergence, orange suggests unstable oscillation, and red marks divergence.")
+
+with tabs[5]:
+    st.subheader("Noise & Robustness")
+    st.write("Ordinary least squares tries to reduce the average squared error, so a single extreme point can pull the fitted line much more than several moderate errors. This is one reason MSE-based regression is sensitive to outliers.")
+    st.info("💡 What to observe: compare the fitted slopes before and after injection; one extreme point can visibly rotate or shift the line because its squared penalty dominates the objective.")
+    st.latex(r"\text{Outliers are amplified because } (10)^2 = 100 \text{ is far larger than } (2)^2 = 4.")
+
+    clean_X, clean_y = generate_data(n=num_points, noise=0.0, outliers=False, seed=seed_base)
+    noisy_X, noisy_y = generate_data(n=num_points, noise=noise_level, outliers=add_outliers, seed=seed_base + 7)
+    robustness_signature = (num_points, round(noise_level, 3), add_outliers)
+
+    if (
+        st.session_state.robust_X is None
+        or st.session_state.robust_y is None
+        or st.session_state.robust_signature != robustness_signature
+    ):
+        st.session_state.robust_X = noisy_X
+        st.session_state.robust_y = noisy_y
+        st.session_state.robust_before_mse = mean_squared_error(
+            noisy_X, noisy_y, *ols_fit(noisy_X, noisy_y)
+        )
+        st.session_state.robust_after_mse = st.session_state.robust_before_mse
+        st.session_state.robust_signature = robustness_signature
+        st.session_state.outlier_list = []
+
+    if st.button("Reset robustness scenario"):
+        st.session_state.robust_X = noisy_X
+        st.session_state.robust_y = noisy_y
+        st.session_state.outlier_list = []
+        base_fit = ols_fit(noisy_X, noisy_y)
+        base_mse = mean_squared_error(noisy_X, noisy_y, *base_fit)
+        st.session_state.robust_before_mse = base_mse
+        st.session_state.robust_after_mse = base_mse
+        st.session_state.robust_signature = robustness_signature
+
+    if st.button("Inject Outlier"):
+        before_fit = ols_fit(st.session_state.robust_X, st.session_state.robust_y)
+        st.session_state.robust_before_mse = mean_squared_error(
+            st.session_state.robust_X, st.session_state.robust_y, *before_fit
+        )
+        injected_seed = 99 + len(st.session_state.outlier_list)
+        X_aug, y_aug, point = inject_random_outlier(
+            st.session_state.robust_X, st.session_state.robust_y, seed=injected_seed
+        )
+        st.session_state.robust_X = X_aug
+        st.session_state.robust_y = y_aug
+        st.session_state.outlier_list.append(point)
+        after_fit = ols_fit(X_aug, y_aug)
+        st.session_state.robust_after_mse = mean_squared_error(X_aug, y_aug, *after_fit)
+
+    clean_fit = ols_fit(clean_X, clean_y)
+    robust_fit = ols_fit(st.session_state.robust_X, st.session_state.robust_y)
+    robustness_fig = create_noise_comparison_plot(
+        clean_X,
+        clean_y,
+        st.session_state.robust_X,
+        st.session_state.robust_y,
+        clean_fit,
+        robust_fit,
+    )
+    st.plotly_chart(robustness_fig, use_container_width=True)
+
+    metric_a, metric_b, metric_c = st.columns(3)
+    metric_a.metric("MSE before outlier", f"{st.session_state.robust_before_mse:.4f}")
+    metric_b.metric("MSE after outlier", f"{st.session_state.robust_after_mse:.4f}")
+    metric_c.metric("Injected outliers", len(st.session_state.outlier_list))
+    if st.session_state.outlier_list:
+        last_x, last_y = st.session_state.outlier_list[-1]
+        st.caption(f"Latest injected point: x = {last_x:.2f}, y = {last_y:.2f}")
